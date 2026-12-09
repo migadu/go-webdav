@@ -66,6 +66,57 @@ func TestTimeRoundTrip(t *testing.T) {
 	}
 }
 
+func TestTime_UnmarshalText(t *testing.T) {
+	want := time.Date(2026, time.February, 10, 17, 43, 31, 0, time.UTC)
+	for _, s := range []string{
+		"Tue, 10 Feb 2026 17:43:31 GMT",
+		// The obsolete forms of an HTTP-date (RFC 9110 section 5.6.7)
+		"Tuesday, 10-Feb-26 17:43:31 GMT",
+		"Tue Feb 10 17:43:31 2026",
+		// Out of spec, but sent by some servers: a numeric zone offset in
+		// place of GMT, as Purelymail sends, ...
+		"Tue, 10 Feb 2026 17:43:31 +0000",
+		"Tue, 10 Feb 2026 18:43:31 +0100",
+		"Tue, 10 Feb 2026 12:43:31 -0500",
+		// ... and white space around the date in a property
+		"\n    Tue, 10 Feb 2026 17:43:31 GMT\n  ",
+	} {
+		var got Time
+		if err := got.UnmarshalText([]byte(s)); err != nil {
+			t.Errorf("UnmarshalText(%q) = %v", s, err)
+		} else if !time.Time(got).Equal(want) {
+			t.Errorf("UnmarshalText(%q) = %v, want %v", s, time.Time(got), want)
+		}
+	}
+
+	// Out of spec too: a day of one digit, as Java's
+	// DateTimeFormatter.RFC_1123_DATE_TIME formats it
+	want = time.Date(2026, time.February, 3, 17, 43, 31, 0, time.UTC)
+	for _, s := range []string{
+		"Tue, 3 Feb 2026 17:43:31 GMT",
+		"Tue, 3 Feb 2026 17:43:31 +0000",
+	} {
+		var got Time
+		if err := got.UnmarshalText([]byte(s)); err != nil {
+			t.Errorf("UnmarshalText(%q) = %v", s, err)
+		} else if !time.Time(got).Equal(want) {
+			t.Errorf("UnmarshalText(%q) = %v, want %v", s, time.Time(got), want)
+		}
+	}
+
+	for _, s := range []string{
+		"",
+		"yesterday",
+		"Tue, 10 Feb 2026 17:43:31",
+		"Tue, 10 Feb 2026 17:43:31 +01",
+	} {
+		var got Time
+		if err := got.UnmarshalText([]byte(s)); err == nil {
+			t.Errorf("UnmarshalText(%q) = %v, want an error", s, time.Time(got))
+		}
+	}
+}
+
 func TestETag_UnmarshalText(t *testing.T) {
 	type args struct {
 		b []byte
