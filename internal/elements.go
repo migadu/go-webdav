@@ -451,10 +451,38 @@ type LockEntry struct {
 	LockType  LockType  `xml:"locktype"`
 }
 
+// lenientHTTPDateLayouts are out-of-spec forms of an HTTP-date which some
+// servers send and http.ParseTime refuses: a numeric zone offset in place of
+// GMT, as Purelymail sends, and a day of one digit, as Java's
+// DateTimeFormatter.RFC_1123_DATE_TIME formats it. A day of "2" in a layout
+// matches one digit or two.
+var lenientHTTPDateLayouts = []string{
+	"Mon, 2 Jan 2006 15:04:05 GMT",
+	"Mon, 2 Jan 2006 15:04:05 -0700",
+}
+
+// ParseHTTPDate parses a date sent by a server, in the getlastmodified
+// property (RFC 4918 section 15.7) or the Last-Modified header field. Besides
+// the three forms of an HTTP-date (RFC 9110 section 5.6.7), it accepts white
+// space around the date and the forms in lenientHTTPDateLayouts. The time
+// returned is in UTC.
+func ParseHTTPDate(s string) (time.Time, error) {
+	s = strings.TrimSpace(s)
+	if t, err := http.ParseTime(s); err == nil {
+		return t.UTC(), nil
+	}
+	for _, layout := range lenientHTTPDateLayouts {
+		if t, err := time.Parse(layout, s); err == nil {
+			return t.UTC(), nil
+		}
+	}
+	return time.Time{}, fmt.Errorf("webdav: malformed date %q", s)
+}
+
 type Time time.Time
 
 func (t *Time) UnmarshalText(b []byte) error {
-	tt, err := http.ParseTime(string(b))
+	tt, err := ParseHTTPDate(string(b))
 	if err != nil {
 		return err
 	}

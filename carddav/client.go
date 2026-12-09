@@ -579,7 +579,7 @@ func (c *Client) populateAddressObject(ao *AddressObject, resp *http.Response) e
 		ao.ContentLength = n
 	}
 	if lastModified := h.Get("Last-Modified"); lastModified != "" {
-		t, err := http.ParseTime(lastModified)
+		t, err := internal.ParseHTTPDate(lastModified)
 		if err != nil {
 			return err
 		}
